@@ -1,0 +1,48 @@
+# tb-critic: notebook worker (Python, uv-locked deps, no Docker). Plan ch. 18.
+# User and WorkingDirectory are overridden per machine by
+# tb-critic.service.d/10-local.conf, which `tb notebook install` writes.
+[Unit]
+Description=TradingBot critic worker (research only, never trades)
+Wants=network-online.target
+After=network-online.target
+# Never give up restarting: no start rate limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# The Python process itself is the main PID (not `uv run`, which would sit in
+# between as the parent), so WATCHDOG=1 from the main loop is accepted.
+NotifyAccess=main
+WatchdogSec=120
+Restart=always
+RestartSec=15
+User=tradingbot
+Group=tradingbot
+WorkingDirectory=/opt/tradingbot/py
+EnvironmentFile=/etc/tradingbot/worker.env
+Environment=TB_STATE_DIR=/run/tradingbot
+Environment=UV_PROJECT_ENVIRONMENT=/var/lib/tradingbot/venv
+Environment=UV_CACHE_DIR=/var/lib/tradingbot/uv-cache
+Environment=UV_PYTHON_INSTALL_DIR=/var/lib/tradingbot/uv-python
+Environment=PYTHONUNBUFFERED=1
+# /run/tradingbot holds the pause/stop flags written by tb-guard and the
+# worker's status.json; keep it across worker restarts.
+RuntimeDirectory=tradingbot
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+StateDirectory=tradingbot
+# GPU check first; a failing GPU makes the start fail and Restart= retries.
+ExecStartPre=/usr/local/bin/tb doctor gpu
+# Install exactly the locked versions (uv.lock); "-" so an offline start with an
+# already synced venv still runs.
+ExecStartPre=-/usr/local/bin/uv sync --frozen --no-dev --extra worker
+ExecStart=/var/lib/tradingbot/venv/bin/python -m critic.worker
+TimeoutStartSec=15min
+TimeoutStopSec=90
+KillSignal=SIGTERM
+MemoryMax=75%
+OOMPolicy=stop
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

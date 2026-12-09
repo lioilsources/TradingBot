@@ -1,0 +1,147 @@
+# Plan ch. 4. Times are local HH:MM in the venue's IANA zone; days 0=Sun … 6=Sat
+# (local day the session opens); close <= open means the next local day.
+# night: dropped on no_night days and needs its opening day to be a trading day.
+# trade_date: next = session belongs to the next weekday's trading date
+# (holidays are matched against that date).
+# exchange_calendar: code for the Python exchange_calendars job that fills
+# venue_holidays (checked against its README calendar list, 2026-12-09).
+# verify: what was checked, source URL, date. Results go to docs/DECISIONS.md.
+venues:
+  # Pseudo-venue: the market clock of 24x5 instruments (USDJPY, USDCNH, spot
+  # metals). APPROXIMATE: Sun 17:00 – Fri 17:00 New York (= ~22:00 UTC in
+  # winter, ~21:00 UTC in summer). Exact boundaries come from provider data later.
+  # Spot-metal daily 17:00–18:00 NY break is ignored here.
+  - id: FX24X5
+    tz: America/New_York
+    kind: clock
+    sessions:
+      - {name: week, days: [0, 1, 2, 3, 4], open: "17:00", close: "17:00", trade_date: next}
+
+  - id: FX_TOKYO
+    tz: Asia/Tokyo
+    kind: fx_session
+    exchange_calendar: XTKS
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "09:00", close: "15:00"} # convention
+    fixings:
+      - {slot: FIX, time: "09:55", instrument: USDJPY_TKFIX}
+
+  - id: FX_LONDON
+    tz: Europe/London
+    kind: fx_session
+    exchange_calendar: XLON
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "08:00", close: "17:00"} # convention
+    fixings:
+      - {slot: FIX, time: "16:00", instrument: WMR_1600}
+
+  - id: FX_NEWYORK
+    tz: America/New_York
+    kind: fx_session
+    exchange_calendar: XNYS # no FX calendar in exchange_calendars; NYSE as proxy
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "08:00", close: "17:00"} # convention
+
+  # verify: 09:30 – 03:00 next day, continuous, effective 2023-01-03 (PBoC/SAFE
+  #   announcement 2022-12-30): https://www.chinamoney.com.cn/english/rarfmrrudrgl/20221230/2526819.html
+  #   (checked 2026-12-09 via search summary of the CFETS notice).
+  # verify: weekend make-up working days (e.g. 2026-01-04, 02-14, 02-28) have no
+  #   central parity in CcprHisNew history -> not trading days (checked 2026-12-09).
+  # Fixing: CcprHisNew JSON endpoint verified 2026-12-09 (see cmd/fetch-calendar).
+  - id: CFETS
+    tz: Asia/Shanghai
+    kind: onshore
+    exchange_calendar: XSHG
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "09:30", close: "03:00"}
+    fixings:
+      - {slot: FIX, time: "09:15", instrument: USDCNY_FIX}
+      - {slot: CLOSE, time: "16:30", instrument: USDCNY_CLOSE} # no free source found
+    verify: band ±2 % around the central parity (plan); not re-checked
+
+  # Benchmarks only, no trading sessions. Licensed data: internal storage only.
+  # verify: prices.lbma.org.uk/json/<metal>.json exists but returns HTTP 403
+  #   (Cloudflare bot block) to non-browser clients, 2026-12-09. Fetcher is off
+  #   by default (LBMA_JSON=1 enables it).
+  - id: LBMA
+    tz: Europe/London
+    kind: benchmark
+    exchange_calendar: XLON
+    fixings:
+      - {slot: AM, time: "10:30", instrument: LBMA_XAU}
+      - {slot: PM, time: "15:00", instrument: LBMA_XAU}
+      - {slot: FIX, time: "12:00", instrument: LBMA_XAG}
+      - {slot: AM, time: "09:45", instrument: LBMA_XPT}
+      - {slot: PM, time: "14:00", instrument: LBMA_XPT}
+      - {slot: AM, time: "09:45", instrument: LBMA_XPD}
+      - {slot: PM, time: "14:00", instrument: LBMA_XPD}
+
+  # verify: GC Globex Sun–Fri 18:00–17:00 ET, 60-min break from 17:00 ET:
+  #   https://www.cmegroup.com/markets/metals/precious/gold.contractSpecs.html (2026-12-09).
+  # half_close 13:30 ET is APPROXIMATE (CME holiday schedules vary per holiday).
+  - id: COMEX
+    tz: America/New_York
+    kind: exchange
+    exchange_calendar: CMES
+    half_close: "13:30"
+    sessions:
+      - {name: globex, days: [0, 1, 2, 3, 4], open: "18:00", close: "17:00", trade_date: next}
+
+  # verify: day 09:00–15:30 continuous (11:30–13:30 was added on 2019-06-10, so
+  #   the plan's lunch break no longer exists); night 20:00 (prev. day) – 02:30,
+  #   Monday's night session opens Friday 20:00; "no night trading session on the
+  #   previous day before any public holidays":
+  #   https://en.sge.com.cn/eng_trading_ProductsIntroduce and
+  #   https://www.sge.com.cn/cpfw/byjq (2026-12-09).
+  # verify: benchmark windows 10:15 / 14:15 CNY/g kept from plan (not re-checked).
+  - id: SGE
+    tz: Asia/Shanghai
+    kind: exchange
+    exchange_calendar: XSHG
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "09:00", close: "15:30"}
+      - {name: night, days: [1, 2, 3, 4, 5], open: "20:00", close: "02:30", night: true, trade_date: next}
+    fixings:
+      - {slot: AM, time: "10:15", instrument: SGE_AU_BENCH}
+      - {slot: PM, time: "14:15", instrument: SGE_AU_BENCH}
+
+  # verify: AU/AG day 09:00–10:15, 10:30–11:30, 13:30–15:00 (SHFE rules list
+  #   09:00–11:30 / 13:30–15:00: https://www.shfe.com.cn/eng/services/Rules/SHFERules/202512/t20251231_829997.html;
+  #   the 10:15–10:30 break is from secondary sources); continuous (night)
+  #   trading covers gold and silver: https://www.shfe.com.cn/content/lxjy/main_en.html;
+  #   night 21:00–02:30 from secondary sources only (SHFE page did not list
+  #   the times), 2026-12-09.
+  - id: SHFE
+    tz: Asia/Shanghai
+    kind: exchange
+    exchange_calendar: XSHG
+    sessions:
+      - {name: day1, days: [1, 2, 3, 4, 5], open: "09:00", close: "10:15"}
+      - {name: day2, days: [1, 2, 3, 4, 5], open: "10:30", close: "11:30"}
+      - {name: day3, days: [1, 2, 3, 4, 5], open: "13:30", close: "15:00"}
+      - {name: night, days: [1, 2, 3, 4, 5], open: "21:00", close: "02:30", night: true, trade_date: next}
+
+  # verify: gold standard futures day 08:45–15:45, night 17:00–06:00 (next day);
+  #   holiday trading ("祝日取引 あり") — gold trades on Japanese national holidays;
+  #   closed only 01-01..01-03, 12-31 and BCP-test days:
+  #   https://www.jpx.co.jp/derivatives/products/precious-metals/gold-standard-futures/01.html,
+  #   https://www.jpx.co.jp/derivatives/rules/holidaytrading/index.html (2026-12-09).
+  # Do not let the XTKS job fill OSE holidays (it would close holiday-trading days).
+  - id: OSE
+    tz: Asia/Tokyo
+    kind: exchange
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "08:45", close: "15:45"}
+      - {name: night, days: [1, 2, 3, 4, 5], open: "17:00", close: "06:00", night: true, trade_date: next}
+
+  # verify: non-agri (bullion) 09:00–23:30 during US DST, 09:00–23:55 during US
+  #   standard time (broker notices of MCX circulars, e.g.
+  #   https://www.icicidirect.com/ilearn/commodity/articles/mcx-revision-in-trading-hours-from-march-09-2026);
+  #   mcxindia.com circular itself not fetched, 2026-12-09.
+  # XBOM is a proxy: MCX often keeps the evening session on Indian holidays.
+  - id: MCX
+    tz: Asia/Kolkata
+    kind: exchange
+    exchange_calendar: XBOM
+    sessions:
+      - {name: day, days: [1, 2, 3, 4, 5], open: "09:00", close: "23:30", close_us_std: "23:55"}

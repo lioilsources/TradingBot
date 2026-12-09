@@ -1,0 +1,78 @@
+# Runs on JODA in ~/deploy/tradingbot. Values come from .env (see .env.example).
+# DB data lives on the ZFS dataset when it exists (TB_DATA_DIR), else ./data.
+name: tradingbot
+
+x-go: &go
+  image: tradingbot:latest
+  build: {context: .., dockerfile: Dockerfile}
+  restart: unless-stopped
+  env_file: ../.env
+  environment:
+    DATABASE_URL: postgres://tb:${POSTGRES_PASSWORD}@db:5432/tradingbot?sslmode=disable
+    AKSHARE_URL: http://akshare-sidecar:8111
+  depends_on:
+    db: {condition: service_healthy}
+  logging: &logging
+    driver: json-file
+    options: {max-size: 20m, max-file: "3"}
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tb
+      POSTGRES_DB: tradingbot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # JODA has ~4 GB RAM shared with other projects: keep Postgres small.
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=8MB", "-c", "maintenance_work_mem=128MB",
+              "-c", "effective_cache_size=768MB", "-c", "max_connections=40", "-c", "timezone=UTC"]
+    volumes: ["${TB_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data"]
+    # Published only on the LAN address for Grafana and dev (DB_BIND in .env).
+    ports: ["${DB_BIND:-127.0.0.1}:5435:5432"]
+    mem_limit: 900m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tb -d tradingbot"]
+      interval: 10s
+      retries: 10
+    logging: *logging
+
+  orchestrator:
+    <<: *go
+    command: ["orchestrator"]
+    mem_limit: 128m
+
+  api:
+    <<: *go
+    command: ["api"]
+    environment:
+      DATABASE_URL: postgres://tb:${POSTGRES_PASSWORD}@db:5432/tradingbot?sslmode=disable
+      ARTIFACT_DIR: /data/artifacts
+    volumes: ["${TB_DATA_DIR:-./data}/artifacts:/data/artifacts"]
+    # Reached through the Cloudflare tunnel; LAN bind for the notebook.
+    ports: ["${API_BIND:-127.0.0.1}:8110:8110"]
+    mem_limit: 128m
+    depends_on:
+      db: {condition: service_healthy}
+      orchestrator: {condition: service_started}
+
+  fetch-news:
+    <<: *go
+    command: ["fetch-news"]
+    mem_limit: 256m
+
+  fetch-prices:
+    <<: *go
+    command: ["fetch-prices", "-backfill-years", "2"]
+    mem_limit: 256m
+
+  fetch-calendar:
+    <<: *go
+    command: ["fetch-calendar"]
+    mem_limit: 128m
+
+  akshare-sidecar:
+    build: {context: ../py, dockerfile: akshare_sidecar/Dockerfile}
+    restart: unless-stopped
+    mem_limit: 384m
+    logging: *logging

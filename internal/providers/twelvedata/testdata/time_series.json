@@ -1,0 +1,6 @@
+{"meta":{"symbol":"USD/JPY","interval":"1min","currency_base":"US Dollar","currency_quote":"Japanese Yen","type":"Physical Currency"},
+ "values":[
+  {"datetime":"2026-12-01 10:01:00","open":"155.12000","high":"155.12500","low":"155.10000","close":"155.11000"},
+  {"datetime":"2026-12-01 10:00:00","open":"155.10100","high":"155.13000","low":"155.09000","close":"155.12000"}
+ ],
+ "status":"ok"}

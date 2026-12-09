@@ -1,0 +1,5 @@
+# Units `tb notebook install` masks (systemctl mask), one per line.
+sleep.target
+suspend.target
+hibernate.target
+hybrid-sleep.target

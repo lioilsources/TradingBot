@@ -1,0 +1,13 @@
+# tb-guard: one tick of the notebook watchdog (network, GPU, temperature,
+# power, heartbeat). Runs as root: it restarts services and may reboot.
+[Unit]
+Description=TradingBot notebook guard tick
+After=network.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/tradingbot/worker.env
+Environment=TB_STATE_DIR=/run/tradingbot
+Environment=TB_VAR_DIR=/var/lib/tradingbot
+ExecStart=/usr/local/bin/tb-guard
+TimeoutStartSec=55

@@ -1,0 +1,50 @@
+[project]
+name = "tradingbot-py"
+version = "0.1.0"
+description = "TradingBot Python workers: notebook critic-train baselines and the AKShare sidecar (research only, never trades)."
+requires-python = ">=3.11,<3.13"
+# Common: only the API client. Heavy deps live in extras so the sidecar image
+# and the test environment stay small.
+dependencies = [
+    "requests==2.34.2",
+]
+
+[project.optional-dependencies]
+# Notebook worker (tb-critic). torch on Linux comes from the PyTorch cu126 index
+# (see [tool.uv.sources]): cu126 still supports Pascal/Turing 4 GB laptop GPUs and
+# older drivers; the PyPI Linux wheel is built for CUDA 13 and drops pre-Turing GPUs.
+# sd_notify is implemented in tbcommon/sdnotify.py, no dependency needed.
+worker = [
+    "torch==2.14.1",
+    "transformers==5.27.0",
+    "sentencepiece==0.2.3",
+    "safetensors==0.8.0",
+    "numpy==2.4.6",
+    "pandas==2.3.3",
+    "exchange_calendars==4.13.4",
+]
+sidecar = [
+    "akshare==1.20.75",
+    "pandas==2.3.3",
+    "fastapi==0.165.2",
+    "uvicorn==0.56.0",
+]
+test = [
+    "pytest==9.2.0",
+    "numpy==2.4.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu126", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

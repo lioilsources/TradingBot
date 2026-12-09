@@ -1,0 +1,4 @@
+# /etc/default/earlyoom
+# Kill the biggest process at <= 5 % free RAM and <= 10 % free swap, before the
+# machine thrashes in swap. Never pick the ways in or init.
+EARLYOOM_ARGS="-m 5 -s 10 -r 3600 --avoid '(^|/)(init|systemd|sshd|tailscaled|NetworkManager|tb-guard)$' --prefer '(^|/)(python[0-9.]*)$'"

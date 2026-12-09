@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:nhknews="http://news.web.nhk/rss/rss2.0/modules/nhknews/" version="2.0">
+  <channel>
+    <title>NHKONEニュース|経済</title>
+    <description>日本放送協会 NHKONEニュース</description>
+    <link>https://news.web.nhk/newsweb/</link>
+    <item>
+      <title>EVやHVで使用の電池 国内リサイクル体制を2035年までに構築へ</title>
+      <link>https://news.web.nhk/newsweb/na/nd-20261209de88704</link>
+      <guid isPermaLink="true">https://news.web.nhk/newsweb/na/nd-20261209de88704</guid>
+      <description>EVやハイブリッド車で使われた電池のリサイクルを強化しようと、自動車メーカーや部品メーカーなどは電池の残りの寿命などに関する情報を共有する基盤を整備することなどを通じて、2035年までに業界を挙げて国…</description>
+      <pubDate>Wed, 09 Dec 2026 07:08:10 +0900</pubDate>
+      <nhknews:new>false</nhknews:new>
+    </item>
+<item>
+      <title>富国生命 学資保険などの預かり金残高の漏えいも明らかに</title>
+      <link>https://news.web.nhk/newsweb/na/nd-20261208de88680</link>
+      <guid isPermaLink="true">https://news.web.nhk/newsweb/na/nd-20261208de88680</guid>
+      <description>生命保険会社の「富国生命」は不正アクセスで個人情報が漏えいしたことを受けて調査を行い、新たに学資保険などの預かり金の残高も漏えいしていたことが判明したと発表しました。</description>
+      <pubDate>Tue, 08 Dec 2026 22:44:17 +0900</pubDate>
+      <nhknews:new>false</nhknews:new>
+    </item>
+<item>
+      <title>モンベル 個人情報のべ439万件漏えい クレカ番号の一部も</title>
+      <link>https://news.web.nhk/newsweb/na/nd-20261208de88677</link>
+      <guid isPermaLink="true">https://news.web.nhk/newsweb/na/nd-20261208de88677</guid>
+      <description>アウトドア用品大手の「モンベル」は、自社のウェブサイトが不正アクセスを受け、会員などの個人情報、のべおよそ439万件が漏えいしたと発表しました。</description>
+      <pubDate>Tue, 08 Dec 2026 22:40:43 +0900</pubDate>
+      <nhknews:new>false</nhknews:new>
+    </item>
+  </channel>
+</rss>

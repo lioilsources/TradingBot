@@ -1,0 +1,42 @@
+[
+ {
+  "title": "ANZ Job Advertisements m/m",
+  "country": "AUD",
+  "date": "2026-12-06T19:29:00-05:00",
+  "impact": "Low",
+  "forecast": "",
+  "previous": "2.2%"
+ },
+ {
+  "title": "ECB President-Designate Hernandez de Cos Speaks",
+  "country": "EUR",
+  "date": "2026-12-07T08:30:00-05:00",
+  "impact": "High",
+  "forecast": "",
+  "previous": ""
+ },
+ {
+  "title": "Cash Rate",
+  "country": "AUD",
+  "date": "2026-12-07T22:30:00-05:00",
+  "impact": "High",
+  "forecast": "4.85%",
+  "previous": "4.85%"
+ },
+ {
+  "title": "Italian Bank Holiday",
+  "country": "EUR",
+  "date": "2026-12-08T02:03:00-05:00",
+  "impact": "Holiday",
+  "forecast": "",
+  "previous": ""
+ },
+ {
+  "title": "Trade Balance",
+  "country": "CNY",
+  "date": "2026-12-07T21:30:00-05:00",
+  "impact": "Low",
+  "forecast": "810B",
+  "previous": "713B"
+ }
+]

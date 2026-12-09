@@ -1,0 +1,103 @@
+# Manual holiday corrections (plan ch. 4). Synced into venue_holidays by
+# fetch-calendar daily; these rows win over the exchange_calendars job.
+# kind: closed | half | no_night. dates: YYYY-MM-DD or inclusive A..B.
+# Weekend make-up working days in China are NOT trading days (SGE notice lists
+# them as closed; CFETS publishes no central parity on them) — weekends are
+# outside every session anyway, so they need no entry.
+# Night sessions with trade_date: next are also dropped automatically when
+# the next weekday is closed; the explicit no_night lists below mirror the
+# official notices.
+holidays:
+  # ---------- China 2026: State Council 国办发明电〔2025〕7号 (2025-11-04) ----------
+  - venues: [SGE, SHFE, CFETS]
+    kind: closed
+    status: official
+    source: https://www.news.cn/politics/20251104/88bcffd88ae249e58c699b8772548e3d/c.html
+    note: CN 2026 public holidays (SGE notice 2025-12-22 https://en.sge.com.cn/eng_news_Announcement/10002445)
+    dates:
+      - 2026-01-01..2026-01-03 # New Year
+      - 2026-02-15..2026-02-23 # Spring Festival
+      - 2026-04-04..2026-04-06 # Qingming
+      - 2026-05-01..2026-05-05 # Labour Day
+      - 2026-06-19..2026-06-21 # Dragon Boat
+      - 2026-09-25..2026-09-27 # Mid-Autumn
+      - 2026-10-01..2026-10-07 # National Day (Golden Week)
+  - venues: [SGE, SHFE]
+    kind: no_night
+    status: official
+    source: https://en.sge.com.cn/eng_news_Announcement/10002445
+    note: no night session before CN 2026 holidays (SHFE per its 2025 annual notice, secondary reports)
+    dates: [2026-02-13, 2026-04-03, 2026-04-30, 2026-06-18, 2026-09-24, 2026-09-30, 2026-12-31]
+
+  # ---------- China 2027: State Council 国办发明电〔2026〕10号 (2026-11-05) ----------
+  # Holidays are official; exchange notices for 2027 not yet published
+  # (usually late December) -> exchange closures and no-night days provisional.
+  - venues: [SGE, SHFE, CFETS]
+    kind: closed
+    status: provisional
+    source: https://www.gov.cn/zhengce/content/202611/content_7085101.htm
+    note: CN 2027 public holidays
+    dates:
+      - 2027-01-01..2027-01-03 # New Year
+      - 2027-02-05..2027-02-13 # Spring Festival
+      - 2027-04-03..2027-04-05 # Qingming
+      - 2027-05-01..2027-05-05 # Labour Day
+      - 2027-06-09 # Dragon Boat (single day)
+      - 2027-09-15 # Mid-Autumn (single day)
+      - 2027-10-01..2027-10-07 # National Day (Golden Week)
+  - venues: [SGE, SHFE]
+    kind: no_night
+    status: provisional
+    source: https://www.gov.cn/zhengce/content/202611/content_7085101.htm
+    note: inferred from the "no night session before any public holiday" rule
+    dates: [2027-02-04, 2027-04-02, 2027-04-30, 2027-06-08, 2027-09-14, 2027-09-30, 2027-12-31]
+
+  # ---------- Japan: JPX market holidays (cash/FX convention) ----------
+  - venues: [FX_TOKYO]
+    kind: closed
+    status: official
+    source: https://www.jpx.co.jp/corporate/about-jpx/calendar/index.html
+    note: JP national holidays + 01-02/01-03 + 12-31 (JPX closures)
+    dates:
+      - 2026-01-01..2026-01-03
+      - 2026-01-12 # Coming of Age Day
+      - 2026-02-11 # National Foundation Day
+      - 2026-02-23 # Emperor's Birthday
+      - 2026-03-20 # Vernal Equinox
+      - 2026-04-29 # Showa Day
+      - 2026-05-03..2026-05-06 # Golden Week (05-06 substitute)
+      - 2026-07-20 # Marine Day
+      - 2026-08-11 # Mountain Day
+      - 2026-09-21..2026-09-23 # Respect for the Aged, citizens' holiday, Autumnal Equinox
+      - 2026-10-12 # Sports Day
+      - 2026-11-03 # Culture Day
+      - 2026-11-23 # Labour Thanksgiving
+      - 2026-12-31
+      - 2027-01-01..2027-01-03
+      - 2027-01-11
+      - 2027-02-11
+      - 2027-02-23
+      - 2027-03-21..2027-03-22 # Vernal Equinox + substitute
+      - 2027-04-29
+      - 2027-05-03..2027-05-05 # Golden Week
+      - 2027-07-19
+      - 2027-08-11
+      - 2027-09-20
+      - 2027-09-23
+      - 2027-10-11
+      - 2027-11-03
+      - 2027-11-23
+      - 2027-12-31
+  # OSE gold trades on national holidays (holiday trading); closed only on these.
+  - venues: [OSE]
+    kind: closed
+    status: official
+    source: https://www.jpx.co.jp/derivatives/rules/holidaytrading/index.html
+    note: OSE derivatives closures (New Year, year end, BCP test days 2026-11-23 and 2027-09-20)
+    dates:
+      - 2026-01-01..2026-01-03
+      - 2026-11-23 # BCP test, no holiday trading
+      - 2026-12-31
+      - 2027-01-01..2027-01-03
+      - 2027-09-20 # BCP test, no holiday trading
+      - 2027-12-31

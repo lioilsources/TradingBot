@@ -1,0 +1,19 @@
+# devconv:start
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.jks
+key.properties
+.DS_Store
+.claude/settings.local.json
+CLAUDE.local.md
+bin/
+*.test
+*.out
+.venv/
+__pycache__/
+*.pyc
+# devconv:end
+.pytest_cache/

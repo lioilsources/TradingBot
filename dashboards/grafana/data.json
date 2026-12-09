@@ -1,0 +1,377 @@
+{
+  "title": "TradingBot · Data",
+  "uid": "tradingbot-data",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "tags": [
+    "tradingbot"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Minutové bary za hodinu (Dukascopy)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT date_trunc('hour', ts) AS time, instrument AS metric, count(*) AS bars\nFROM price_bars WHERE provider = 'dukascopy' AND $__timeFilter(ts)\nGROUP BY 1, 2 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Poslední bar podle poskytovatele",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT instrument, provider, max(ts) AS last_bar, now() - max(ts) AS age\nFROM price_bars WHERE ts > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Nové články za hodinu podle tieru",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT date_trunc('hour', a.first_seen_at) AS time, s.tier AS metric, count(*) AS n\nFROM articles a JOIN sources s ON s.id = a.source_id\nWHERE $__timeFilter(a.first_seen_at) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Zdraví feedů (24 h)",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT s.name, s.tier, s.lang, count(h.*) AS polls,\n  round(100.0 * count(*) FILTER (WHERE h.ok) / nullif(count(h.*), 0), 1) AS ok_pct,\n  max(h.ts) FILTER (WHERE h.ok) AS last_ok, sum(h.n_new) AS new_articles\nFROM sources s LEFT JOIN feed_health h ON h.source_id = s.id AND h.ts > now() - interval '24 hours'\nWHERE s.enabled GROUP BY s.id ORDER BY ok_pct NULLS FIRST"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Podíl zdravých feedů",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT round(100.0 * count(*) FILTER (WHERE ok_pct >= 95) / nullif(count(*), 0), 1) AS healthy_pct FROM (\n  SELECT 100.0 * count(*) FILTER (WHERE h.ok) / nullif(count(h.*), 0) AS ok_pct\n  FROM sources s LEFT JOIN feed_health h ON h.source_id = s.id AND h.ts > now() - interval '24 hours'\n  WHERE s.enabled GROUP BY s.id) t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 95
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Články bez sent_score",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT count(*) FROM articles WHERE sent_score IS NULL AND first_seen_at > now() - interval '7 days'"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Přesnost published_at (7 dní)",
+      "type": "piechart",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT published_precision AS metric, count(*) AS n FROM articles WHERE first_seen_at > now() - interval '7 days' GROUP BY 1"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Fronta jobů",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT kind, status, count(*) AS n, min(run_after) AS oldest FROM jobs WHERE status IN ('queued','running','failed') GROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Notebook: teplota GPU a RAM",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT ts AS time, (payload->'gpu'->'info'->>'temp_c')::float AS gpu_temp_c,\n  100 - 100.0 * (payload->'ram'->>'available_kb')::float / nullif((payload->'ram'->>'total_kb')::float, 0) AS ram_used_pct\nFROM worker_heartbeats WHERE $__timeFilter(ts) ORDER BY ts"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Poslední heartbeat a zpráva o minulém běhu",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT DISTINCT ON (host) host, ts, now() - ts AS age, payload->'worker'->>'active_state' AS worker,\n  payload->'power'->>'on_battery' AS on_battery, payload->>'reboots_24h' AS reboots_24h, boot_report IS NOT NULL AS has_boot_report\nFROM worker_heartbeats ORDER BY host, ts DESC"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Fixingy",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT venue, instrument, date, slot, value, currency, unit FROM fixings ORDER BY date DESC, venue LIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Ekonomický kalendář (±2 dny)",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_TRADINGBOT}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_TRADINGBOT}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT ts, country, name, importance, forecast, previous, actual FROM econ_events WHERE ts BETWEEN now() - interval '2 days' AND now() + interval '2 days' ORDER BY ts"
+        }
+      ]
+    }
+  ],
+  "__inputs": [
+    {
+      "name": "DS_TRADINGBOT",
+      "label": "TradingBot Postgres",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+// Command orchestrator enqueues periodic jobs and evaluates operational alerts.
+// Outcome resolution joins in F2.
+package main
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/lioilsources/TradingBot/internal/alerts"
+	"github.com/lioilsources/TradingBot/internal/clock"
+	"github.com/lioilsources/TradingBot/internal/config"
+	"github.com/lioilsources/TradingBot/internal/queue"
+	"github.com/lioilsources/TradingBot/internal/schedule"
+	"github.com/lioilsources/TradingBot/internal/store"
+)
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(log); err != nil {
+		log.Error("orchestrator", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	env, err := config.LoadEnv()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := store.Migrate(env.DatabaseURL); err != nil {
+		return err
+	}
+	st, err := store.Open(ctx, env.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	clk := clock.System{}
+	o := &orch{
+		st: st, q: &queue.Queue{Q: st.Q, Clock: clk}, clk: clk, log: log,
+		hosts:    splitList(os.Getenv("TB_EXPECTED_HOSTS")),
+		notifier: &alerts.Notifier{URL: env.AlertURL, Repeat: 2 * time.Hour},
+		started:  clk.Now(),
+		kinds:    map[string]string{},
+	}
+	if ins, err := config.Instruments(env.ConfigDir); err == nil {
+		for _, i := range ins {
+			o.kinds[i.ID] = i.Kind
+		}
+	} else {
+		log.Warn("instruments config", "err", err)
+	}
+	for {
+		o.tick(ctx)
+		if err := clk.Sleep(ctx, time.Minute); err != nil {
+			return nil
+		}
+	}
+}
+
+type orch struct {
+	st       *store.Store
+	q        *queue.Queue
+	clk      clock.Clock
+	log      *slog.Logger
+	hosts    []string
+	notifier *alerts.Notifier
+	started  time.Time
+	kinds    map[string]string // instrument -> config kind
+}
+
+func (o *orch) tick(ctx context.Context) {
+	now := o.clk.Now()
+	for _, j := range schedule.Due(now) {
+		if id, ok, err := o.q.Enqueue(ctx, j.Kind, j.Payload, j.RunAfter, j.DedupKey); err != nil {
+			o.log.Error("enqueue", "kind", j.Kind, "err", err)
+		} else if ok {
+			o.log.Info("enqueued", "kind", j.Kind, "id", id)
+		}
+	}
+	in, err := o.inputs(ctx, now)
+	if err != nil {
+		o.log.Error("alert inputs", "err", err)
+		return
+	}
+	for _, msg := range o.notifier.Filter(now, alerts.Evaluate(in)) {
+		o.log.Warn("alert", "msg", msg)
+		if err := o.notifier.Send(ctx, msg); err != nil {
+			o.log.Error("alert send", "err", err)
+		}
+	}
+	if now.Minute() == 0 {
+		if n, err := o.st.Q.PruneHeartbeats(ctx, now.Add(-30*24*time.Hour)); err != nil {
+			o.log.Error("prune heartbeats", "err", err)
+		} else if n > 0 {
+			o.log.Info("pruned heartbeats", "n", n)
+		}
+	}
+}
+
+func (o *orch) inputs(ctx context.Context, now time.Time) (alerts.Inputs, error) {
+	in := alerts.Inputs{Now: now, StartedAt: o.started, ExpectedHosts: o.hosts}
+	hb, err := o.st.Q.LastHeartbeats(ctx)
+	if err != nil {
+		return in, err
+	}
+	for _, h := range hb {
+		in.Heartbeats = append(in.Heartbeats, alerts.Heartbeat{Host: h.Host, Ts: h.Ts})
+	}
+	fh, err := o.st.Q.FeedHealthSummary(ctx, now.Add(-24*time.Hour))
+	if err != nil {
+		return in, err
+	}
+	for _, f := range fh {
+		in.Feeds = append(in.Feeds, alerts.Feed{Name: f.Name, PollIntervalS: int(f.PollIntervalS), LastOK: store.NilIfEpoch(f.LastOk)})
+	}
+	qs, err := o.st.Q.QueueStats(ctx)
+	if err != nil {
+		return in, err
+	}
+	for _, s := range qs {
+		if s.Status == "queued" && (in.OldestQueued == nil || s.Oldest.Before(*in.OldestQueued)) {
+			in.OldestQueued = &s.Oldest
+		}
+	}
+	in.Prices, err = o.livePrices(ctx, now)
+	return in, err
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}

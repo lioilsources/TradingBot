@@ -1,0 +1,63 @@
+# Plan ch. 4. Provider symbols: dukascopy is the source of truth for labels.
+# OVĚŘIT results are recorded in docs/DECISIONS.md.
+# point_value: price = raw Dukascopy integer × point_value (reciprocal of the
+# datafeed divisor). Verified 2026-12-09 on real hour files of 2026-12-01 10h:
+# USDJPY 159.766, USDCNH 6.66284, XAUUSD 3646.1, XAGUSD 43.99, XPTCMDUSD 1309.3,
+# XPDCMDUSD 892.1 (metals cross-checked against gold-api.com spot).
+instruments:
+  - id: USDJPY
+    description: USD / JPY
+    up: USD stronger, JPY weaker
+    kind: fx
+    clock: 24x5
+    providers: {dukascopy: USDJPY, oanda: USD_JPY, twelvedata: USD/JPY}
+    point_value: 0.001
+  - id: USDCNH
+    description: USD / offshore CNH
+    up: USD stronger, CNH weaker
+    kind: fx
+    clock: 24x5
+    providers: {dukascopy: USDCNH, oanda: USD_CNH, twelvedata: USD/CNH}
+    point_value: 0.00001
+  - id: USDCNY_FIX
+    description: PBoC central parity 09:15 Shanghai
+    up: USD stronger, CNY weaker
+    kind: fixing
+    clock: session
+    venue: CFETS
+    providers: {chinamoney: USD/CNY}
+  - id: USDCNY_CLOSE
+    description: onshore official close 16:30 Shanghai
+    up: USD stronger, CNY weaker
+    kind: fixing
+    clock: session
+    venue: CFETS
+    providers: {chinamoney: USD/CNY}
+  - id: XAUUSD
+    description: spot gold
+    up: gold more expensive in USD
+    kind: metal
+    clock: 24x5
+    providers: {dukascopy: XAUUSD, oanda: XAU_USD, goldapi: XAU}
+    point_value: 0.001
+  - id: XAGUSD
+    description: spot silver
+    up: silver more expensive in USD
+    kind: metal
+    clock: 24x5
+    providers: {dukascopy: XAGUSD, oanda: XAG_USD, goldapi: XAG}
+    point_value: 0.001
+  - id: XPTUSD
+    description: spot platinum
+    up: platinum more expensive in USD
+    kind: metal
+    clock: 24x5
+    providers: {dukascopy: XPTCMDUSD, oanda: XPT_USD, goldapi: XPT}
+    point_value: 0.001
+  - id: XPDUSD
+    description: spot palladium
+    up: palladium more expensive in USD
+    kind: metal
+    clock: 24x5
+    providers: {dukascopy: XPDCMDUSD, oanda: XPD_USD, goldapi: XPD}
+    point_value: 0.001
