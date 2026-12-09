@@ -28,6 +28,9 @@ type Client struct {
 	UserAgent string
 	Delay     time.Duration // pause between requests
 	Retries   int
+	// Cooldown is the pause after HTTP 429; the feed throttles per IP with
+	// no Retry-After and no published limit (DECISIONS.md).
+	Cooldown time.Duration
 	// Skip reports hours that need no download (market closed).
 	Skip func(kind string, hour time.Time) bool
 
@@ -39,7 +42,7 @@ type Client struct {
 func New(c clock.Clock, userAgent string, log *slog.Logger) *Client {
 	return &Client{
 		HTTP: &http.Client{Timeout: 60 * time.Second}, Clock: c, Log: log,
-		BaseURL: BaseURL, UserAgent: userAgent, Delay: 500 * time.Millisecond, Retries: 6,
+		BaseURL: BaseURL, UserAgent: userAgent, Delay: 3 * time.Second, Retries: 6, Cooldown: 5 * time.Minute,
 		Skip: func(kind string, h time.Time) bool { return !providers.HourOpen(kind, h) },
 	}
 }
@@ -52,7 +55,10 @@ func (c *Client) HourURL(symbol string, hour time.Time) string {
 	return fmt.Sprintf("%s/%s/%04d/%02d/%02d/%02dh_ticks.bi5", c.BaseURL, symbol, h.Year(), int(h.Month())-1, h.Day(), h.Hour())
 }
 
-var errTransient = errors.New("transient")
+var (
+	errTransient   = errors.New("transient")
+	errRateLimited = errors.New("rate limited")
+)
 
 // FetchHour downloads one hourly file; 404 and an empty body mean no ticks.
 func (c *Client) FetchHour(ctx context.Context, symbol string, hour time.Time) ([]byte, error) {
@@ -64,6 +70,9 @@ func (c *Client) FetchHour(ctx context.Context, symbol string, hour time.Time) (
 		wait := c.Delay
 		if attempt > 0 {
 			wait = time.Duration(1<<min(attempt, 6)) * time.Second
+			if errors.Is(lastErr, errRateLimited) {
+				wait = c.Cooldown
+			}
 		}
 		if d := c.last.Add(wait).Sub(c.Clock.Now()); d > 0 {
 			if err := c.Clock.Sleep(ctx, d); err != nil {
@@ -76,6 +85,9 @@ func (c *Client) FetchHour(ctx context.Context, symbol string, hour time.Time) (
 			return b, err
 		}
 		lastErr = err
+		if errors.Is(err, errRateLimited) {
+			c.Log.Warn("dukascopy rate limited, cooling down", "cooldown", c.Cooldown)
+		}
 		c.Log.Debug("dukascopy retry", "url", url, "attempt", attempt+1, "err", err)
 	}
 	return nil, fmt.Errorf("dukascopy %s: giving up: %w", url, lastErr)
@@ -98,7 +110,9 @@ func (c *Client) get(ctx context.Context, url string) ([]byte, error) {
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, nil
-	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+	case resp.StatusCode == http.StatusTooManyRequests:
+		return nil, fmt.Errorf("%w: %w: status 429", errTransient, errRateLimited)
+	case resp.StatusCode >= 500:
 		return nil, fmt.Errorf("%w: status %d", errTransient, resp.StatusCode)
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("dukascopy %s: status %d", url, resp.StatusCode)

@@ -125,9 +125,17 @@ func (o *orch) inputs(ctx context.Context, now time.Time) (alerts.Inputs, error)
 	if err != nil {
 		return in, err
 	}
+	// A kind with a running job is being worked through (e.g. 150 sequential
+	// backfill months); only kinds nobody picks up count as stuck.
+	running := map[string]bool{}
 	for _, s := range qs {
-		if s.Status == "queued" && (in.OldestQueued == nil || s.Oldest.Before(*in.OldestQueued)) {
-			in.OldestQueued = &s.Oldest
+		if s.Status == "running" {
+			running[s.Kind] = true
+		}
+	}
+	for _, s := range qs {
+		if s.Status == "queued" && !running[s.Kind] && (in.OldestQueued == nil || s.Oldest.Before(*in.OldestQueued)) {
+			in.OldestQueued, in.OldestQueuedKind = &s.Oldest, s.Kind
 		}
 	}
 	in.Prices, err = o.livePrices(ctx, now)

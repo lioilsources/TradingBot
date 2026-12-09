@@ -41,13 +41,14 @@ type Price struct {
 
 // Inputs is everything the rules look at.
 type Inputs struct {
-	Now           time.Time
-	Heartbeats    []Heartbeat
-	ExpectedHosts []string
-	Feeds         []Feed
-	OldestQueued  *time.Time
-	Prices        []Price
-	StartedAt     time.Time // grace period after orchestrator start
+	Now              time.Time
+	Heartbeats       []Heartbeat
+	ExpectedHosts    []string
+	Feeds            []Feed
+	OldestQueued     *time.Time // oldest queued job of a kind with nothing running
+	OldestQueuedKind string
+	Prices           []Price
+	StartedAt        time.Time // grace period after orchestrator start
 }
 
 // Evaluate returns the firing alerts.
@@ -84,7 +85,7 @@ func Evaluate(in Inputs) []Alert {
 		}
 	}
 	if in.OldestQueued != nil && in.Now.Sub(*in.OldestQueued) > 10*time.Minute {
-		out = append(out, Alert{"queue", fmt.Sprintf("Fronta: nejstarší job čeká od %s", in.OldestQueued.Format(time.RFC3339))})
+		out = append(out, Alert{"queue", fmt.Sprintf("Fronta: %s čeká od %s a nikdo ho nebere", in.OldestQueuedKind, in.OldestQueued.Format(time.RFC3339))})
 	}
 	for _, p := range in.Prices {
 		if p.MarketOpen && in.Now.Sub(p.LastTs) > 5*time.Minute {

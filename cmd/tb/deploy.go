@@ -75,11 +75,25 @@ func cmdDeploy(ctx context.Context, args []string) error {
 		return nil
 	}
 
-	up := "cd " + *dir + " && test -f .env && docker compose up -d --build --remove-orphans && docker compose ps"
+	// bin/ is a bind mount: compose sees no config change, so restart the Go
+	// services to pick up the new binaries.
+	up := "cd " + *dir + " && test -f .env && docker compose up -d --build --remove-orphans" +
+		" && docker compose restart " + strings.Join(goServices(), " ") + " && docker compose ps"
 	if err := run(exec.CommandContext(ctx, "ssh", *host, up)); err != nil {
 		return fmt.Errorf("compose up (is .env present?): %w", err)
 	}
 	return logDeployEvent(ctx, *host)
+}
+
+// goServices are the long-running compose services backed by bin/ (not the tb CLI).
+func goServices() []string {
+	var out []string
+	for _, s := range deployServices {
+		if s != "tb" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // logDeployEvent appends one line to ~/deploy/events.jsonl on the host.

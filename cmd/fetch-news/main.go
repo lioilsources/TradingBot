@@ -67,6 +67,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	httpc := &http.Client{Timeout: 30 * time.Second}
+	// AKShare scrapes upstream on a cache miss; cls alone can take > 30 s.
+	akHTTP := &http.Client{Timeout: 90 * time.Second}
 
 	var wg sync.WaitGroup
 	start := func(name string, fn func(context.Context) error) {
@@ -84,7 +86,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 			start("rss:"+s.Name, p.Run)
 			nRSS++
 		case "akshare":
-			p := &akshare.Poller{Src: s, BaseURL: env.AkshareURL, Store: st.Q, Clock: clk, HTTP: httpc, Contam: contam, Log: log}
+			p := &akshare.Poller{Src: s, BaseURL: env.AkshareURL, Store: st.Q, Clock: clk, HTTP: akHTTP, Contam: contam, Log: log}
 			start("akshare:"+s.Name, p.Run)
 			nAk++
 		}
