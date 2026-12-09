@@ -54,6 +54,7 @@ instruments:
     clock: 24x5
     providers: {dukascopy: XPTCMDUSD, oanda: XPT_USD, goldapi: XPT}
     point_value: 0.001
+    coverage: hourly   # Dukascopy Pt/Pd is sparse; DECISIONS.md
   - id: XPDUSD
     description: spot palladium
     up: palladium more expensive in USD
@@ -61,3 +62,4 @@ instruments:
     clock: 24x5
     providers: {dukascopy: XPDCMDUSD, oanda: XPD_USD, goldapi: XPD}
     point_value: 0.001
+    coverage: hourly   # Dukascopy Pt/Pd is sparse; DECISIONS.md

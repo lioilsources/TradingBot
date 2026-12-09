@@ -73,6 +73,9 @@ type Instrument struct {
 	Venue       string            `yaml:"venue,omitempty"`
 	Providers   map[string]string `yaml:"providers"` // provider -> provider symbol
 	PointValue  float64           `yaml:"point_value,omitempty"`
+	// Coverage is the F0 acceptance measure: "minute" (default, ≥ 99 % of open
+	// minutes) or "hourly" (≥ 99 % of open hours with a bar; sparse Pt/Pd).
+	Coverage string `yaml:"coverage,omitempty"`
 }
 
 // Venue is one row of config/venues.yaml. Times are local HH:MM.

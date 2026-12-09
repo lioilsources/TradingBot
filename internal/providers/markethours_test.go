@@ -59,4 +59,8 @@ func TestExpectedAndCoverage(t *testing.T) {
 	if got != 90 || exp != 120 {
 		t.Fatalf("coverage = %d/%d", got, exp)
 	}
+	hg, he := HourCoverage("fx", per, utc(2026, 12, 6, 20, 0), utc(2026, 12, 7, 1, 0))
+	if hg != 2 || he != 3 {
+		t.Fatalf("hour coverage = %d/%d", hg, he)
+	}
 }

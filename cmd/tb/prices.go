@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	register("coverage", "minute-bar coverage in open hours per instrument (F0: ≥ 99 % over 7 days)", cmdCoverage)
+	register("coverage", "bar coverage in open hours per instrument (F0: ≥ 99 % over 7 days; minutes, or hours for coverage: hourly)", cmdCoverage)
 }
 
 func cmdCoverage(ctx context.Context, args []string) error {
@@ -38,7 +38,7 @@ func cmdCoverage(ctx context.Context, args []string) error {
 	to := clock.System{}.Now().Truncate(time.Hour).Add(-2 * time.Hour)
 	from := to.AddDate(0, 0, -*days)
 	tw := tabwriter.NewWriter(os.Stdout, 2, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "INSTRUMENT\tBARS\tEXPECTED\tCOVERAGE")
+	fmt.Fprintln(tw, "INSTRUMENT\tMEASURE\tGOT\tEXPECTED\tCOVERAGE\tF0")
 	for _, in := range ins {
 		if in.Kind != "fx" && in.Kind != "metal" {
 			continue
@@ -51,12 +51,22 @@ func cmdCoverage(ctx context.Context, args []string) error {
 		for _, r := range rows {
 			per[r.Hour.UTC()] = r.N
 		}
-		got, exp := providers.Coverage(in.Kind, per, from, to)
+		measure, got, exp := "minute", int64(0), int64(0)
+		if in.Coverage == "hourly" {
+			measure = "hourly"
+			got, exp = providers.HourCoverage(in.Kind, per, from, to)
+		} else {
+			got, exp = providers.Coverage(in.Kind, per, from, to)
+		}
 		pct := 0.0
 		if exp > 0 {
 			pct = 100 * float64(got) / float64(exp)
 		}
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%.2f %%\n", in.ID, got, exp, pct)
+		ok := "no"
+		if exp > 0 && pct >= 99 {
+			ok = "ok"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%.2f %%\t%s\n", in.ID, measure, got, exp, pct, ok)
 	}
 	fmt.Fprintf(tw, "window %s – %s\n", from.Format(time.RFC3339), to.Format(time.RFC3339))
 	return tw.Flush()

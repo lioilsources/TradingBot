@@ -77,6 +77,20 @@ func Coverage(kind string, perHour map[time.Time]int64, from, to time.Time) (got
 	return got, expected
 }
 
+// HourCoverage counts open hours in [from, to) and those with at least one bar.
+func HourCoverage(kind string, perHour map[time.Time]int64, from, to time.Time) (got, expected int64) {
+	for h := from.UTC().Truncate(time.Hour); h.Before(to); h = h.Add(time.Hour) {
+		if ExpectedMinutes(kind, maxTime(h, from), minTime(h.Add(time.Hour), to)) == 0 {
+			continue
+		}
+		expected++
+		if perHour[h] > 0 {
+			got++
+		}
+	}
+	return got, expected
+}
+
 func maxTime(a, b time.Time) time.Time {
 	if a.After(b) {
 		return a

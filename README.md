@@ -12,7 +12,7 @@ Plán a fáze: [Prompts/00-TRADINGBOT_PLAN.md](Prompts/00-TRADINGBOT_PLAN.md). S
 |---|---|---|
 | `fetch-news` | JODA | RSS (podmíněný GET), GDELT, čínské linky 7×24 přes sidecar, plné texty |
 | `fetch-prices` | JODA | Dukascopy (pravda pro labely, backfill 2 roky), gold-api, OANDA practice |
-| `fetch-calendar` | JODA | seance a svátky, ekonomický kalendář, fixingy (PBoC, LBMA, SGE) |
+| `fetch-calendar` | JODA | seance a svátky, ekonomický kalendář, fixingy (PBoC, SGE; LBMA zatím ne) |
 | `orchestrator` | JODA | plánovač jobů, alerty |
 | `api` | JODA | REST pro notebook ([docs/API.md](docs/API.md)) |
 | `akshare-sidecar` | JODA | čínská data (AKShare) |
@@ -21,11 +21,13 @@ Plán a fáze: [Prompts/00-TRADINGBOT_PLAN.md](Prompts/00-TRADINGBOT_PLAN.md). S
 
 ## Spuštění na JODĚ
 
-1. `cp .env.example .env` a vyplnit hesla a tokeny.
+Go binárky se kompilují na Macu, JODA jen spouští kontejnery (`alpine` s připojeným `bin/`).
+
+1. Na JODĚ v `~/deploy/TradingBot`: `cp .env.example .env` a vyplnit hesla a tokeny (`.env` deploy nepřepisuje).
 2. Volitelně ZFS dataset `pool/tradingbot` (vytváří Olin, chce sudo) a `TB_DATA_DIR` na jeho mountpoint.
-3. `docker compose -f deploy/docker-compose.yml up -d --build`
+3. Z Macu v kořeni repa: `TB_DEPLOY_HOST=<ssh alias> go run ./cmd/tb deploy`.
    Orchestrator při startu sám pustí migrace; `fetch-prices` naplánuje backfill 2 let minutových barů.
-4. Kontrola: `docker compose -f deploy/docker-compose.yml exec api tb status`.
+4. Kontrola na JODĚ: `docker compose run --rm tb status`, `… tb feeds`, `… tb coverage`.
 
 ## Notebook
 

@@ -7,7 +7,7 @@ Záznamy podle plánu (`Prompts/00-TRADINGBOT_PLAN.md`): každé OVĚŘIT s hodn
 - **Dukascopy symboly a měřítko** (hodina 2026-12-01 10h UTC): `USDJPY` ×0,001 → 159,766; `USDCNH` ×0,00001 → 6,66284; `XAUUSD` ×0,001 → 3646,1; `XAGUSD` ×0,001 → 43,99; `XPTCMDUSD` ×0,001 → 1309,3; `XPDCMDUSD` ×0,001 → 892,1. Kovy sedí s gold-api. Datafeed často vrací přechodné 503 → klient opakuje s backoffem 2–64 s a stahuje sekvenčně s pauzou 0,5 s.
 - **Tržní hodiny 24x5:** FX ne 17:00 – pá 17:00 New York (v UTC se hranice mění s letním časem). Spotové kovy mají navíc denní pauzu 17:00–18:00 NY (v datech žádné ticky). Implementace `internal/providers/markethours.go`; svátky zatím ne (přijdou s F2 přes `internal/sessions`).
 - **gold-api.com** (2026-12-08): `GET /price/XAG` → `{"currency","name","price","symbol","updatedAt",…}`; minuta baru podle `updatedAt`.
-- **OANDA practice, Twelve Data:** bez tokenu neověřeno naživo; fixture podle dokumentace. Zda jde založit OANDA practice pro CZ rezidenta: **otevřené** (výchozí dle kap. 20: ne → Dukascopy + gold-api + Twelve Data).
+- **OANDA practice, Twelve Data:** bez tokenu neověřeno naživo; fixture podle dokumentace. OANDA practice pro CZ rezidenta: Olin účet nemá; EU klienty vede OANDA TMS Brokers, kde v20 API podle dostupných zdrojů není → **zatím bez OANDA**: Dukascopy + gold-api + Twelve Data (free klíč).
 
 ## OVĚŘIT — trhy a kalendáře (2026-12-09)
 
@@ -26,7 +26,7 @@ Záznamy podle plánu (`Prompts/00-TRADINGBOT_PLAN.md`): každé OVĚŘIT s hodn
 
 - **PBoC CCPR:** POST `https://www.chinamoney.com.cn/ags/ms/cm-u-bk-ccpr/CcprHisNew` (startDate, endDate, currency=USD/CNY) funguje. Stahuje se denně od 09:16 Šanghaj s opakováním do 12:00, po startu 14 dní zpět.
 - **Onshore close 16:30 (`USDCNY_CLOSE`):** volný zdroj nenalezen → zatím se nestahuje. **Otevřené.**
-- **LBMA:** `prices.lbma.org.uk/json/*.json` existuje, ale robotům vrací 403 (Cloudflare). Fetcher je vypnutý (`LBMA_JSON=1` ho zapne), formát neověřen. Alternativa z plánu: metals.dev (free 100 dotazů/měs.). **Otevřené.**
+- **LBMA:** `prices.lbma.org.uk/json/*.json` existuje, ale robotům vrací 403 (Cloudflare). Fetcher je vypnutý (`LBMA_JSON=1` ho zapne), formát neověřen. Alternativa z plánu: metals.dev (free 100 dotazů/měs.). **Olin 2026-12-09: LBMA i onshore CNY close 16:30 zatím vynechány.**
 - **SGE benchmark:** přes AKShare sidecar (`spot_golden_benchmark_sge`), od 14:30 Šanghaj, po startu 7 dní zpět. Časy 10:15/14:15 přebrány z plánu, znovu neověřeny.
 
 ## OVĚŘIT — zprávy (2026-12-09)
@@ -42,12 +42,12 @@ Záznamy podle plánu (`Prompts/00-TRADINGBOT_PLAN.md`): každé OVĚŘIT s hodn
 
 ## Rozhodnutí F0
 
-- **2026-12-09 — Jeden Postgres pro projekt na JODĚ** (`pgvector/pgvector:pg17`, port 5435 jen na LAN, `shared_buffers=256MB`, `mem_limit 900m` kvůli 4 GB RAM JODY). Data na ZFS datasetu `pool/tradingbot`, až ho Olin vytvoří (`TB_DATA_DIR`).
+- **2026-12-09 — Jeden Postgres pro projekt na JODĚ** (`pgvector/pgvector:pg17`, port 5435 jen na LAN, `shared_buffers=128MB`, `mem_limit 512m`; JODA má volných ~700 MB). Go binárky se kompilují na M2 (`tb deploy`) a běží v `alpine` s připojeným `bin/`, JODA nic nekompiluje. Data na ZFS datasetu `pool/tradingbot`, až ho Olin vytvoří (`TB_DATA_DIR`).
 - **2026-12-09 — Rozměr embeddingu neurčen** → sloupce `vector` bez dimenze; index přidá migrace v F1 po volbě modelu `embed`.
 - **2026-12-09 — Periodické joby bez stavu:** každý interval má `dedup_key` (`internal/schedule`), opakované zařazení v témže intervalu nic neudělá.
 - **2026-12-09 — Alerty** z orchestratoru na `ALERT_WEBHOOK_URL` (`{"text"}`), opakování po 2 h, hlášení zotavení. Díra v cenách se hlídá na živých poskytovatelích (gold-api/OANDA), ne na Dukascopy (zpoždění ~1 h je záměr).
 - **2026-12-09 — tb-critic bez `uv run` v ExecStart:** `uv run` zůstává rodičem a `NotifyAccess=main` by odmítl WATCHDOG z Pythonu → `ExecStartPre=uv sync`, `ExecStart=<venv>/bin/python -m critic.worker`.
-- **2026-12-09 — Akceptace pokrytí cen a palladium:** `XPDCMDUSD` (a nejspíš `XPTCMDUSD`) má v Dukascopy řídké minuty (24–57/60 za hodinu) → kritérium „≥ 99 % minutových barů“ u nich nesplnitelné. **Návrh k rozhodnutí Ol1na:** pro Pt/Pd měřit pokrytí hodin (≥ 1 bar za otevřenou hodinu) a 99 % minut jen pro USDJPY, USDCNH, XAU, XAG.
+- **2026-12-09 — Akceptace pokrytí cen a palladium:** `XPDCMDUSD` (a nejspíš `XPTCMDUSD`) má v Dukascopy řídké minuty (24–57/60 za hodinu) → kritérium „≥ 99 % minutových barů“ u nich nesplnitelné. **Rozhodl Olin 2026-12-09:** Pt/Pd se měří po hodinách (≥ 99 % otevřených hodin s aspoň jedním barem; `coverage: hourly` v `instruments.yaml`), ostatní ≥ 99 % minut.
 - **BASE_PRICE horizonty** se do F2 počítají v pozorovaných 1m barech (náhrada tržního času); walk-forward foldy se trénují warm-start kvůli času notebooku.
 - **BASE_SENT bez jobu** bere články za `TB_SENT_LOOKBACK_DAYS` (výchozí 30) — server nemá kurzor.
 

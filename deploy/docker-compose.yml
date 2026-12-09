@@ -1,20 +1,29 @@
-# Runs on JODA in ~/deploy/tradingbot. Values come from .env (see .env.example).
-# DB data lives on the ZFS dataset when it exists (TB_DATA_DIR), else ./data.
+# Runs on JODA in ~/deploy/TradingBot, laid out by `tb deploy`:
+#   compose.yml (this file), .env, bin/ (linux/amd64 Go binaries), config/, py/ (sidecar build).
+# Go binaries are built on the dev Mac (CGO_ENABLED=0) so JODA (2 cores, little RAM) never compiles.
+# DB and artifacts live on the ZFS dataset when it exists (TB_DATA_DIR), else ./data.
 name: tradingbot
 
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 20m, max-file: "3"}
+
 x-go: &go
-  image: tradingbot:latest
-  build: {context: .., dockerfile: Dockerfile}
+  image: alpine:3.22
   restart: unless-stopped
-  env_file: ../.env
-  environment:
-    DATABASE_URL: postgres://tb:${POSTGRES_PASSWORD}@db:5432/tradingbot?sslmode=disable
+  env_file: .env
+  user: "1000:1000"
+  working_dir: /app
+  environment: &goenv
+    DATABASE_URL: postgres://tb:${POSTGRES_PASSWORD:?set in .env}@db:5432/tradingbot?sslmode=disable
     AKSHARE_URL: http://akshare-sidecar:8111
+    TB_CONFIG_DIR: /app/config
+  volumes: &govol
+    - ./bin:/app/bin:ro
+    - ./config:/app/config:ro
   depends_on:
     db: {condition: service_healthy}
-  logging: &logging
-    driver: json-file
-    options: {max-size: 20m, max-file: "3"}
+  logging: *logging
 
 services:
   db:
@@ -23,14 +32,14 @@ services:
     environment:
       POSTGRES_USER: tb
       POSTGRES_DB: tradingbot
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    # JODA has ~4 GB RAM shared with other projects: keep Postgres small.
-    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=8MB", "-c", "maintenance_work_mem=128MB",
-              "-c", "effective_cache_size=768MB", "-c", "max_connections=40", "-c", "timezone=UTC"]
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    # JODA has ~4 GB RAM shared by many projects: keep Postgres small.
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "work_mem=8MB", "-c", "maintenance_work_mem=64MB",
+              "-c", "effective_cache_size=512MB", "-c", "max_connections=30", "-c", "timezone=UTC"]
     volumes: ["${TB_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data"]
     # Published only on the LAN address for Grafana and dev (DB_BIND in .env).
     ports: ["${DB_BIND:-127.0.0.1}:5435:5432"]
-    mem_limit: 900m
+    mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tb -d tradingbot"]
       interval: 10s
@@ -39,40 +48,48 @@ services:
 
   orchestrator:
     <<: *go
-    command: ["orchestrator"]
-    mem_limit: 128m
+    entrypoint: ["/app/bin/orchestrator"]
+    mem_limit: 96m
 
   api:
     <<: *go
-    command: ["api"]
+    entrypoint: ["/app/bin/api"]
     environment:
-      DATABASE_URL: postgres://tb:${POSTGRES_PASSWORD}@db:5432/tradingbot?sslmode=disable
+      <<: *goenv
       ARTIFACT_DIR: /data/artifacts
-    volumes: ["${TB_DATA_DIR:-./data}/artifacts:/data/artifacts"]
-    # Reached through the Cloudflare tunnel; LAN bind for the notebook.
+    volumes:
+      - ./bin:/app/bin:ro
+      - ./config:/app/config:ro
+      - ${TB_DATA_DIR:-./data}/artifacts:/data/artifacts
+    # LAN bind for the notebook (API_BIND in .env).
     ports: ["${API_BIND:-127.0.0.1}:8110:8110"]
-    mem_limit: 128m
-    depends_on:
-      db: {condition: service_healthy}
-      orchestrator: {condition: service_started}
+    mem_limit: 96m
 
   fetch-news:
     <<: *go
-    command: ["fetch-news"]
-    mem_limit: 256m
+    entrypoint: ["/app/bin/fetch-news"]
+    mem_limit: 192m
 
   fetch-prices:
     <<: *go
-    command: ["fetch-prices", "-backfill-years", "2"]
-    mem_limit: 256m
+    entrypoint: ["/app/bin/fetch-prices", "-backfill-years", "2"]
+    mem_limit: 192m
 
   fetch-calendar:
     <<: *go
-    command: ["fetch-calendar"]
-    mem_limit: 128m
+    entrypoint: ["/app/bin/fetch-calendar"]
+    mem_limit: 96m
 
   akshare-sidecar:
-    build: {context: ../py, dockerfile: akshare_sidecar/Dockerfile}
+    build: {context: ./py, dockerfile: akshare_sidecar/Dockerfile}
+    image: tradingbot-akshare:latest
     restart: unless-stopped
-    mem_limit: 384m
+    mem_limit: 320m
     logging: *logging
+
+  # One-off CLI: docker compose run --rm tb status
+  tb:
+    <<: *go
+    entrypoint: ["/app/bin/tb"]
+    restart: "no"
+    profiles: [tools]
