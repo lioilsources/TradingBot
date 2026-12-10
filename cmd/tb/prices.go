@@ -71,4 +71,3 @@ func cmdCoverage(ctx context.Context, args []string) error {
 	fmt.Fprintf(tw, "window %s – %s\n", from.Format(time.RFC3339), to.Format(time.RFC3339))
 	return tw.Flush()
 }
-

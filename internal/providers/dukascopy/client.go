@@ -42,7 +42,7 @@ type Client struct {
 func New(c clock.Clock, userAgent string, log *slog.Logger) *Client {
 	return &Client{
 		HTTP: &http.Client{Timeout: 60 * time.Second}, Clock: c, Log: log,
-		BaseURL: BaseURL, UserAgent: userAgent, Delay: 3 * time.Second, Retries: 6, Cooldown: 5 * time.Minute,
+		BaseURL: BaseURL, UserAgent: userAgent, Delay: 3 * time.Second, Retries: 10, Cooldown: 5 * time.Minute,
 		Skip: func(kind string, h time.Time) bool { return !providers.HourOpen(kind, h) },
 	}
 }
@@ -69,7 +69,8 @@ func (c *Client) FetchHour(ctx context.Context, symbol string, hour time.Time) (
 	for attempt := 0; attempt <= c.Retries; attempt++ {
 		wait := c.Delay
 		if attempt > 0 {
-			wait = time.Duration(1<<min(attempt, 6)) * time.Second
+			// 2 s … 5 min: outages of 503s and TLS timeouts last minutes.
+			wait = min(time.Duration(1<<min(attempt, 9))*time.Second, 5*time.Minute)
 			if errors.Is(lastErr, errRateLimited) {
 				wait = c.Cooldown
 			}

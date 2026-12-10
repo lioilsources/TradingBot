@@ -23,6 +23,11 @@ type Queue struct {
 // Enqueue adds a job. A non-empty dedupKey makes the call idempotent;
 // ok is false when a job with that key already exists.
 func (q *Queue) Enqueue(ctx context.Context, kind string, payload any, runAfter time.Time, dedupKey string) (id int64, ok bool, err error) {
+	return q.EnqueueMax(ctx, kind, payload, runAfter, dedupKey, 5)
+}
+
+// EnqueueMax is Enqueue with an explicit attempt limit.
+func (q *Queue) EnqueueMax(ctx context.Context, kind string, payload any, runAfter time.Time, dedupKey string, maxAttempts int32) (id int64, ok bool, err error) {
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return 0, false, fmt.Errorf("marshal payload: %w", err)
@@ -32,7 +37,7 @@ func (q *Queue) Enqueue(ctx context.Context, kind string, payload any, runAfter 
 		dk = &dedupKey
 	}
 	id, err = q.Q.EnqueueJob(ctx, db.EnqueueJobParams{
-		Kind: kind, Payload: b, RunAfter: runAfter, MaxAttempts: 5, DedupKey: dk, CreatedAt: q.Clock.Now(),
+		Kind: kind, Payload: b, RunAfter: runAfter, MaxAttempts: maxAttempts, DedupKey: dk, CreatedAt: q.Clock.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil

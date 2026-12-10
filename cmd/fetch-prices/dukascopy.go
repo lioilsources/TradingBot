@@ -65,7 +65,7 @@ func planBackfill(now time.Time, years int, insts []config.Instrument) []backfil
 func (s *service) enqueueBackfill(ctx context.Context, years int) error {
 	n := 0
 	for _, j := range planBackfill(s.clk.Now(), years, s.insts) {
-		_, ok, err := s.q.Enqueue(ctx, backfillKind, j.Payload, s.clk.Now(), j.DedupKey)
+		_, ok, err := s.q.EnqueueMax(ctx, backfillKind, j.Payload, s.clk.Now(), j.DedupKey, backfillMaxAttempts)
 		if err != nil {
 			return err
 		}
@@ -128,6 +128,10 @@ func (s *service) increment(ctx context.Context, inst config.Instrument, now, to
 	}
 	return total, nil
 }
+
+// backfillMaxAttempts: the feed has long spells of 503 and TLS timeouts; a
+// failed month resumes cheaply (complete days are skipped), so retry long.
+const backfillMaxAttempts = 30
 
 // backfillWorker consumes dukascopy_backfill jobs one at a time.
 func (s *service) backfillWorker(ctx context.Context) {
@@ -216,7 +220,10 @@ func (s *service) backfill(ctx context.Context, raw []byte) (backfillResult, err
 		if err != nil {
 			return res, fmt.Errorf("count bars: %w", err)
 		}
-		if have*10 >= exp*8 {
+		// A day is written in one upsert, so any bars in a day the increment
+		// no longer touches mean the day is complete (sparse Pt/Pd never
+		// reach 80 % and would otherwise be downloaded again on every retry).
+		if have*10 >= exp*8 || (have > 0 && next.Before(s.clk.Now().Add(-2*incrementFloor))) {
 			res.Skipped++
 			continue
 		}
