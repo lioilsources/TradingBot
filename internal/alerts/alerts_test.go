@@ -1,6 +1,11 @@
 package alerts
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -43,5 +48,27 @@ func TestNotifierRepeatAndRecovery(t *testing.T) {
 	}
 	if m := n.Filter(t0.Add(3*time.Hour), nil); len(m) != 1 || m[0] != "✅ OK: heartbeat:nb" {
 		t.Fatal(m)
+	}
+}
+
+func TestSendTelegramHidesToken(t *testing.T) {
+	var got map[string]string
+	var path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer srv.Close()
+	n := &Notifier{TelegramToken: "TOK", TelegramChatID: "42", TelegramBase: srv.URL, URL: "http://unused.invalid"}
+	if err := n.Send(context.Background(), "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/botTOK/sendMessage" || got["chat_id"] != "42" || got["text"] != "[TradingBot] hi" {
+		t.Fatalf("path %q body %v", path, got)
+	}
+	n.TelegramBase = "http://127.0.0.1:1" // refused, devconv:allow-ip
+	err := n.Send(context.Background(), "x")
+	if err == nil || strings.Contains(err.Error(), "TOK") {
+		t.Fatalf("err %v must exist and not contain the token", err)
 	}
 }

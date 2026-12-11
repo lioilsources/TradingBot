@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"time"
 )
@@ -98,10 +100,14 @@ func Evaluate(in Inputs) []Alert {
 
 // Notifier sends new alerts, repeats after Repeat and reports recoveries.
 type Notifier struct {
-	URL    string
-	Repeat time.Duration
-	Client *http.Client
-	sent   map[string]time.Time
+	URL string // generic webhook, POST {"text","source"}
+	// Telegram Bot API (own bot via @BotFather); used instead of URL when set.
+	TelegramToken  string
+	TelegramChatID string
+	TelegramBase   string // default https://api.telegram.org (tests override)
+	Repeat         time.Duration
+	Client         *http.Client
+	sent           map[string]time.Time
 }
 
 // Filter returns messages to send now and updates state.
@@ -127,15 +133,29 @@ func (n *Notifier) Filter(now time.Time, firing []Alert) []string {
 	return msgs
 }
 
-// Send posts {"text": msg} to the webhook; without URL it does nothing.
+// Send delivers msg to Telegram or the webhook; with neither it does nothing.
 func (n *Notifier) Send(ctx context.Context, msg string) error {
-	if n.URL == "" {
-		return nil
+	text := "[TradingBot] " + msg
+	switch {
+	case n.TelegramToken != "" && n.TelegramChatID != "":
+		base := n.TelegramBase
+		if base == "" {
+			base = "https://api.telegram.org"
+		}
+		// The token is part of the URL: never let it into errors or logs.
+		return n.post(ctx, base+"/bot"+n.TelegramToken+"/sendMessage",
+			map[string]string{"chat_id": n.TelegramChatID, "text": text}, "telegram")
+	case n.URL != "":
+		return n.post(ctx, n.URL, map[string]string{"text": text, "source": "tradingbot"}, "webhook")
 	}
-	b, _ := json.Marshal(map[string]string{"text": "[TradingBot] " + msg, "source": "tradingbot"})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.URL, bytes.NewReader(b))
+	return nil
+}
+
+func (n *Notifier) post(ctx context.Context, u string, body map[string]string, what string) error {
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
 	if err != nil {
-		return fmt.Errorf("alert request: %w", err)
+		return fmt.Errorf("%s request: invalid URL", what)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	c := n.Client
@@ -144,11 +164,15 @@ func (n *Notifier) Send(ctx context.Context, msg string) error {
 	}
 	resp, err := c.Do(req)
 	if err != nil {
-		return fmt.Errorf("alert send: %w", err)
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("%s send: %w", what, err)
 	}
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("alert send: status %d", resp.StatusCode)
+		return fmt.Errorf("%s send: status %d", what, resp.StatusCode)
 	}
 	return nil
 }

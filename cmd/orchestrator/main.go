@@ -46,7 +46,7 @@ func run(log *slog.Logger) error {
 	o := &orch{
 		st: st, q: &queue.Queue{Q: st.Q, Clock: clk}, clk: clk, log: log,
 		hosts:    splitList(os.Getenv("TB_EXPECTED_HOSTS")),
-		notifier: &alerts.Notifier{URL: env.AlertURL, Repeat: 2 * time.Hour},
+		notifier: &alerts.Notifier{URL: env.AlertURL, TelegramToken: env.TelegramToken, TelegramChatID: env.TelegramChatID, Repeat: 2 * time.Hour},
 		started:  clk.Now(),
 		kinds:    map[string]string{},
 	}

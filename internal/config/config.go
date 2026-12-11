@@ -12,35 +12,39 @@ import (
 
 // Env holds process settings from the environment (.env on JODA).
 type Env struct {
-	DatabaseURL  string // DATABASE_URL
-	ConfigDir    string // TB_CONFIG_DIR, default ./config
-	APIAddr      string // API_ADDR, default :8110
-	AdminToken   string // ADMIN_TOKEN
-	WorkerToken  string // WORKER_TOKEN
-	OandaToken   string // OANDA_TOKEN (practice only)
-	OandaAccount string // OANDA_ACCOUNT
-	GoldAPIKey   string // GOLDAPI_KEY (optional, history only)
-	FinnhubKey   string // FINNHUB_KEY (optional)
-	AlertURL     string // ALERT_WEBHOOK_URL (PromoClown or similar)
-	AkshareURL   string // AKSHARE_URL, sidecar base URL
-	UserAgent    string // TB_USER_AGENT
+	DatabaseURL    string // DATABASE_URL
+	ConfigDir      string // TB_CONFIG_DIR, default ./config
+	APIAddr        string // API_ADDR, default :8110
+	AdminToken     string // ADMIN_TOKEN
+	WorkerToken    string // WORKER_TOKEN
+	OandaToken     string // OANDA_TOKEN (practice only)
+	OandaAccount   string // OANDA_ACCOUNT
+	GoldAPIKey     string // GOLDAPI_KEY (optional, history only)
+	FinnhubKey     string // FINNHUB_KEY (optional)
+	AlertURL       string // ALERT_WEBHOOK_URL, generic {"text","source"} webhook
+	TelegramToken  string // TELEGRAM_BOT_TOKEN, own alert bot (preferred over the webhook)
+	TelegramChatID string // TELEGRAM_CHAT_ID
+	AkshareURL     string // AKSHARE_URL, sidecar base URL
+	UserAgent      string // TB_USER_AGENT
 }
 
 // LoadEnv reads the environment; DATABASE_URL is required.
 func LoadEnv() (Env, error) {
 	e := Env{
-		DatabaseURL:  os.Getenv("DATABASE_URL"),
-		ConfigDir:    getenv("TB_CONFIG_DIR", "config"),
-		APIAddr:      getenv("API_ADDR", ":8110"),
-		AdminToken:   os.Getenv("ADMIN_TOKEN"),
-		WorkerToken:  os.Getenv("WORKER_TOKEN"),
-		OandaToken:   os.Getenv("OANDA_TOKEN"),
-		OandaAccount: os.Getenv("OANDA_ACCOUNT"),
-		GoldAPIKey:   os.Getenv("GOLDAPI_KEY"),
-		FinnhubKey:   os.Getenv("FINNHUB_KEY"),
-		AlertURL:     os.Getenv("ALERT_WEBHOOK_URL"),
-		AkshareURL:   getenv("AKSHARE_URL", "http://akshare-sidecar:8111"),
-		UserAgent:    getenv("TB_USER_AGENT", "tradingbot-research/0.1"),
+		DatabaseURL:    os.Getenv("DATABASE_URL"),
+		ConfigDir:      getenv("TB_CONFIG_DIR", "config"),
+		APIAddr:        getenv("API_ADDR", ":8110"),
+		AdminToken:     os.Getenv("ADMIN_TOKEN"),
+		WorkerToken:    os.Getenv("WORKER_TOKEN"),
+		OandaToken:     os.Getenv("OANDA_TOKEN"),
+		OandaAccount:   os.Getenv("OANDA_ACCOUNT"),
+		GoldAPIKey:     os.Getenv("GOLDAPI_KEY"),
+		FinnhubKey:     os.Getenv("FINNHUB_KEY"),
+		AlertURL:       os.Getenv("ALERT_WEBHOOK_URL"),
+		TelegramToken:  os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TelegramChatID: os.Getenv("TELEGRAM_CHAT_ID"),
+		AkshareURL:     getenv("AKSHARE_URL", "http://akshare-sidecar:8111"),
+		UserAgent:      getenv("TB_USER_AGENT", "tradingbot-research/0.1"),
 	}
 	if e.DatabaseURL == "" {
 		return e, fmt.Errorf("DATABASE_URL is not set")

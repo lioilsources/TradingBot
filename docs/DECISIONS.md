@@ -51,7 +51,8 @@ Záznamy podle plánu (`Prompts/00-TRADINGBOT_PLAN.md`): každé OVĚŘIT s hodn
 - **BASE_PRICE horizonty** se do F2 počítají v pozorovaných 1m barech (náhrada tržního času); walk-forward foldy se trénují warm-start kvůli času notebooku.
 - **BASE_SENT bez jobu** bere články za `TB_SENT_LOOKBACK_DAYS` (výchozí 30) — server nemá kurzor.
 - **2026-12-09 — Dukascopy throttluje:** po startu backfillu (2 požadavky/s) vrací `datafeed.dukascopy.com` pro IP JODY 429 bez `Retry-After`; limity nezveřejňuje, hromadná data nabízí jen přes AWS S3 requester-pays (placené, rozhodnutí Olina). Klient: 1 požadavek za 3 s, po 429 pauza 5 min → backfill 2 let ≈ 2–3 dny.
-- **2026-12-09 — Nasazeno na JODU** (`tb deploy`): data zatím v `~/deploy/TradingBot/data`, dokud Olin nevytvoří `pool/tradingbot`. Notebook ještě není → `holidays_refresh`, `train_base_price`, `score_sentiment` čekají a alert fronty je hlásí. `ALERT_WEBHOOK_URL` prázdný → alerty jen v logu orchestratoru.
+- **2026-12-09 — Nasazeno na JODU** (`tb deploy`): data zatím v `~/deploy/TradingBot/data`, dokud Olin nevytvoří `pool/tradingbot`. Notebook ještě není → `holidays_refresh`, `train_base_price`, `score_sentiment` čekají a alert fronty je hlásí. Alerty: Tsumiki ani PromoClown obecný webhook nemají → orchestrator umí přímo Telegram Bot API (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, doporučen vlastní bot); dokud nejsou vyplněné, alerty jen v logu.
+- **2026-12-11 — Twelve Data aktivní** (klíč v `.env` na JODĚ); živé FX bez OANDA.
 
 ## Zkoušky obnovy notebooku (kap. 18) — výsledky
 
