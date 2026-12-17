@@ -2,7 +2,7 @@
 
 Fáze podle kap. 17 plánu. Další fáze začíná až po splnění akceptace předchozí.
 
-## F0 — data: kód hotový, čeká na nasazení a 7 dní běhu
+## F0 — data: nasazeno na JODĚ od 2026-12-09
 
 | Část | Stav |
 |---|---|
@@ -17,8 +17,8 @@ Fáze podle kap. 17 plánu. Další fáze začíná až po splnění akceptace p
 
 **Akceptace F0 — co zbývá (vše až po nasazení):**
 
-- [ ] 7 dní ≥ 99 % minutových barů v otevřených hodinách (Pt/Pd po hodinách) — `tb coverage`
-- [ ] ≥ 95 % feedů zdravých — `tb feeds`
+- [x] 7 dní ≥ 99 % minutových barů v otevřených hodinách (Pt/Pd po hodinách) — `tb coverage` 2026-12-17: 99,82–100 %
+- [x] ≥ 95 % feedů zdravých — `tb feeds` 2026-12-17: 63/63
 - [ ] audit časů na 100 článcích, nesoulad < 5 % — `tb audit times > audit.csv`, ruční doplnění
 - [x] CI test hodin prochází
 - [ ] `BASE_PRICE` walk-forward za poslední rok; `sent_score` se plní

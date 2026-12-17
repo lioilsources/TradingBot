@@ -134,6 +134,10 @@ func (o *orch) inputs(ctx context.Context, now time.Time) (alerts.Inputs, error)
 		}
 	}
 	for _, s := range qs {
+		// Notebook jobs are expected to wait while no notebook is configured.
+		if len(o.hosts) == 0 && schedule.NotebookKinds[s.Kind] {
+			continue
+		}
 		if s.Status == "queued" && !running[s.Kind] && (in.OldestQueued == nil || s.Oldest.Before(*in.OldestQueued)) {
 			in.OldestQueued, in.OldestQueuedKind = &s.Oldest, s.Kind
 		}

@@ -38,7 +38,8 @@ type Price struct {
 	Instrument string
 	Provider   string
 	LastTs     time.Time
-	MarketOpen bool // open for the whole gap window
+	MarketOpen bool          // open for the whole gap window
+	MaxGap     time.Duration // allowed age of the last bar; 0 means 5 min
 }
 
 // Inputs is everything the rules look at.
@@ -90,7 +91,11 @@ func Evaluate(in Inputs) []Alert {
 		out = append(out, Alert{"queue", fmt.Sprintf("Fronta: %s čeká od %s a nikdo ho nebere", in.OldestQueuedKind, in.OldestQueued.Format(time.RFC3339))})
 	}
 	for _, p := range in.Prices {
-		if p.MarketOpen && in.Now.Sub(p.LastTs) > 5*time.Minute {
+		gap := p.MaxGap
+		if gap == 0 {
+			gap = 5 * time.Minute
+		}
+		if p.MarketOpen && in.Now.Sub(p.LastTs) > gap {
 			out = append(out, Alert{"price:" + p.Instrument + ":" + p.Provider, fmt.Sprintf("Díra v cenách %s (%s) od %s", p.Instrument, p.Provider, p.LastTs.Format(time.RFC3339))})
 		}
 	}

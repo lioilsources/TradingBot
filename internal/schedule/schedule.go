@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// NotebookKinds are the job kinds only the notebook worker takes.
+var NotebookKinds = map[string]bool{"score_sentiment": true, "train_base_price": true, "holidays_refresh": true}
+
 // Job is a job to enqueue.
 type Job struct {
 	Kind     string

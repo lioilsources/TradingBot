@@ -21,7 +21,7 @@ func TestEvaluate(t *testing.T) {
 		ExpectedHosts: []string{"nb", "spark", "ghost"},
 		Feeds:         []Feed{{"fed", 60, &old}, {"boj", 60, &fresh}, {"new", 60, nil}},
 		OldestQueued:  &old,
-		Prices:        []Price{{"XAUUSD", "goldapi", old, true}, {"USDJPY", "oanda", old, false}},
+		Prices:        []Price{{"XAUUSD", "goldapi", old, true, 0}, {"USDJPY", "oanda", old, false, 0}, {"USDCNH", "twelvedata", old, true, 15 * time.Minute}},
 	})
 	want := []string{"feed:fed", "feed:new", "heartbeat:ghost", "heartbeat:nb", "price:XAUUSD:goldapi", "queue"}
 	if len(got) != len(want) {
