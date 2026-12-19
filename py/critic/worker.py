@@ -35,6 +35,7 @@ KINDS = ["train_base_price", "score_sentiment", "holidays_refresh"]
 LEASE_S = int(os.environ.get("TB_LEASE_S", "600"))
 IDLE_S = 30.0
 SENT_EVERY_S = 300.0
+DRAIN_RETRIES = 5
 
 
 def _handlers() -> dict[str, Callable[[JobCtx, dict[str, Any]], dict[str, Any]]]:
@@ -119,9 +120,20 @@ class Worker:
         deadline = self.clock.now() + timedelta(minutes=max_minutes)
         try:
             self.poll_sentiment()
+            errors = 0
             while not self.stop.is_set() and self.clock.now() < deadline and not self.guard.stop_requested():
-                if not self.run_job():
-                    break
+                try:
+                    if not self.run_job():
+                        break
+                    errors = 0
+                except GuardStop:
+                    raise
+                except Exception as e:  # API restart (deploy) etc.: wait and retry a few times
+                    errors += 1
+                    if errors > DRAIN_RETRIES:
+                        raise
+                    log.warning("lease failed (%d/%d): %s", errors, DRAIN_RETRIES, e)
+                    self.clock.sleep(IDLE_S, self.stop)
         except GuardStop:
             log.warning("tb-guard stop: checkpoint saved")
         return {"jobs": {"ok": self.done - self.failed, "failed": self.failed}}

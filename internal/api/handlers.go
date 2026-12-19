@@ -278,7 +278,7 @@ func (s *Server) volLevel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-var safeName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
+var safeName = regexp.MustCompile(`^[A-Za-z0-9_+-][A-Za-z0-9._+-]{0,79}$`) // "+" for versions like 2026-12-19+abc123
 
 type artifactMeta struct {
 	RunID   string          `json:"run_id"`
