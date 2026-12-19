@@ -6,9 +6,13 @@
 - tb-guard flags: pause -> no new GPU work, running jobs wait between batches;
   stop -> running job checkpoints and the process exits 0; while the flag exists after a
   restart the worker idles without leasing.
+- `--drain` (SPARK batch via spark-broker): score the sentiment todo, run queued jobs
+  until none is left or `--max-minutes` passes, print a metrics JSON line, exit.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import logging
 import os
 import signal
@@ -51,6 +55,7 @@ class Worker:
         self.handlers = handlers or _handlers()
         self.stop = threading.Event()
         self.next_sent: datetime = clock.now()
+        self.done = self.failed = 0
 
     def ctx(self, keeper: LeaseKeeper | None = None) -> JobCtx:
         return JobCtx(clock=self.clock, api=self.api, guard=self.guard, keeper=keeper, ping=self.ping)
@@ -71,6 +76,7 @@ class Worker:
         job = self.api.lease(self.id, KINDS, LEASE_S)
         if job is None:
             return False
+        self.done += 1
         log.info("job %s %s attempts=%s", job.id, job.kind, job.attempts)
         sdnotify.status(f"job {job.id} {job.kind}")
         try:
@@ -83,6 +89,7 @@ class Worker:
         except GuardStop:
             raise
         except Exception:
+            self.failed += 1
             log.exception("job %s failed", job.id)  # LeaseKeeper already marked it failed
         if job.kind == "score_sentiment":
             self.next_sent = self.clock.now() + timedelta(seconds=SENT_EVERY_S)
@@ -106,6 +113,19 @@ class Worker:
         if not busy:
             self.clock.sleep(IDLE_S, self.stop)
 
+    def drain(self, max_minutes: float) -> dict[str, Any]:
+        """One batch: sentiment todo, then queued jobs until none is left or time is up.
+        Errors propagate (non-zero exit -> broker reports the job failed)."""
+        deadline = self.clock.now() + timedelta(minutes=max_minutes)
+        try:
+            self.poll_sentiment()
+            while not self.stop.is_set() and self.clock.now() < deadline and not self.guard.stop_requested():
+                if not self.run_job():
+                    break
+        except GuardStop:
+            log.warning("tb-guard stop: checkpoint saved")
+        return {"jobs": {"ok": self.done - self.failed, "failed": self.failed}}
+
     def run(self) -> int:
         sdnotify.ready()
         try:
@@ -117,7 +137,11 @@ class Worker:
         return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="critic.worker")
+    ap.add_argument("--drain", action="store_true", help="run queued jobs once and exit (SPARK batch)")
+    ap.add_argument("--max-minutes", type=float, default=50.0, help="time budget for --drain")
+    args = ap.parse_args(argv)
     logging.basicConfig(level=os.environ.get("TB_LOG_LEVEL", "INFO"),
                         format="%(levelname)s %(name)s: %(message)s", stream=sys.stderr)
     from tbcommon.api import ApiClient
@@ -125,6 +149,10 @@ def main() -> int:
     w = Worker(from_env(os.environ.get("TB_CLOCK")), ApiClient.from_env(), GuardState(),
                os.environ.get("TB_WORKER_ID", f"critic@{socket.gethostname()}"))
     signal.signal(signal.SIGTERM, lambda *_: w.stop.set())
+    if args.drain:
+        m = w.drain(args.max_minutes)
+        print(json.dumps(m), flush=True)  # last line = spark-broker metrics
+        return 1 if m["jobs"]["failed"] else 0
     return w.run()
 
 

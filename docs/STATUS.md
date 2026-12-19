@@ -19,10 +19,10 @@ Fáze podle kap. 17 plánu. Další fáze začíná až po splnění akceptace p
 
 - [x] 7 dní ≥ 99 % minutových barů v otevřených hodinách (Pt/Pd po hodinách) — `tb coverage` 2026-12-17: 99,82–100 %
 - [x] ≥ 95 % feedů zdravých — `tb feeds` 2026-12-17: 63/63
-- [ ] audit časů na 100 článcích, nesoulad < 5 % — `tb audit times > audit.csv`, ruční doplnění
+- [ ] audit časů na 100 článcích, nesoulad < 5 % — `tb audit times > audit.csv`, ruční doplnění (dělá Olin)
 - [x] CI test hodin prochází
 - [ ] `BASE_PRICE` walk-forward za poslední rok; `sent_score` se plní
-- [ ] `tb doctor notebook` bez chyb; zkoušky obnovy zapsané v `DECISIONS.md`
+- [x] ~~`tb doctor notebook` bez chyb; zkoušky obnovy~~ — odpadá, trénink běží na SPARKu přes broker (Olin 2026-12-19)
 
 **Neověřeno proti živému Postgresu:** migrace a SQL dotazy prošly jen `sqlc generate` (na M2 neběží Docker). První kontrola = `tb migrate` na JODĚ.
 
