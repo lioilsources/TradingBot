@@ -91,3 +91,29 @@ def test_drain_stops_on_guard_stop_flag(tmp_path):
     (tmp_path / "stop").touch()
     w, api, _ = make(tmp_path, [Job(4, "holidays_refresh", {}, 0, "")], {"score_sentiment": lambda c, p: {}})
     assert w.drain(50) == {"jobs": {"ok": 0, "failed": 0}} and len(api.jobs) == 1
+
+
+def test_drain_survives_short_api_outage(tmp_path):
+    class Flaky(FakeApi):
+        def __init__(self, jobs):
+            super().__init__(jobs)
+            self.calls = 0
+
+        def lease(self, worker, kinds, lease_s):
+            self.calls += 1
+            if self.calls <= 2:
+                raise ConnectionError("refused")
+            return super().lease(worker, kinds, lease_s)
+
+    c = ManualClock(T0)
+    api = Flaky([Job(5, "holidays_refresh", {}, 0, "")])
+    w = wmod.Worker(c, api, GuardState(tmp_path), "w1",
+                    handlers={"score_sentiment": lambda c, p: {}, "holidays_refresh": lambda c, p: {}},
+                    ping=lambda: None)
+    t = threading.Thread(target=lambda: setattr(w, "m", w.drain(50))); t.start()
+    for _ in range(200):
+        c.advance(30)
+        t.join(0.02)
+        if not t.is_alive():
+            break
+    assert not t.is_alive() and w.m == {"jobs": {"ok": 1, "failed": 0}}
