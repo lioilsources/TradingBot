@@ -18,6 +18,7 @@ worker = [
     "torch==2.14.1",
     "transformers==5.27.0",
     "sentencepiece==0.2.3",
+    "protobuf==7.37.1",  # transformers 5 reads the XLM-R sentencepiece model via protobuf
     "safetensors==0.8.0",
     "numpy==2.4.6",
     "pandas==2.3.3",
