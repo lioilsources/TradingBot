@@ -53,6 +53,15 @@ Záznamy podle plánu (`Prompts/00-TRADINGBOT_PLAN.md`): každé OVĚŘIT s hodn
 - **2026-12-09 — Dukascopy throttluje:** po startu backfillu (2 požadavky/s) vrací `datafeed.dukascopy.com` pro IP JODY 429 bez `Retry-After`; limity nezveřejňuje, hromadná data nabízí jen přes AWS S3 requester-pays (placené, rozhodnutí Olina). Klient: 1 požadavek za 3 s, po 429 pauza 5 min → backfill 2 let ≈ 2–3 dny.
 - **2026-12-09 — Nasazeno na JODU** (`tb deploy`): data zatím v `~/deploy/TradingBot/data`, dokud Olin nevytvoří `pool/tradingbot`. Notebook ještě není → `holidays_refresh`, `train_base_price`, `score_sentiment` čekají a alert fronty je hlásí. Alerty: Tsumiki ani PromoClown obecný webhook nemají → orchestrator umí přímo Telegram Bot API (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, doporučen vlastní bot); dokud nejsou vyplněné, alerty jen v logu.
 - **2026-12-11 — Twelve Data aktivní** (klíč v `.env` na JODĚ); živé FX bez OANDA.
+- **2026-12-19 — Trénink a sentiment na SPARKu místo notebooku. Rozhodl Olin** („2 b“). Worker běží jako dávka spark-brokeru (`mode: run`), ne jako stálá služba:
+  - orchestrator v minutě :07 každé hodiny zkontroluje frontu; čekají-li `score_sentiment`, `train_base_price` nebo `holidays_refresh` a projekt `tradingbot` nemá v brokeru aktivní úlohu, zařadí jednu (`internal/spark`);
+  - broker spustí na SPARKu `python -m critic.worker --drain --max-minutes 50`: worker oskóruje sentiment, odpracuje frontu, vypíše metriky a skončí;
+  - broker chce aspoň jednu svou službu, dávka se proto veze se `tts` (je v profilech `comfy` i `llm`, nepřepíná profil); TradingBot sám potřebuje < 4 GB GPU. Při profilech `director`/`gemma`/`gptoss` dávka čeká;
+  - priorita 10 (strop projektu 20), `resume: true` (checkpoint), `notify: false` (chyby broker hlásí stejně);
+  - checkout na SPARKu: `~/Code/TradingBot` (veřejné repo), `uv` i jeho cache, Python, HF modely a `worker.env` v gitignorovaném `run/` (vzor `deploy/spark/worker.env.example`);
+  - torch na aarch64 (GB10) z indexu cu130, na x86_64 notebooku dál cu126; `uv.lock` je nově v repu.
+  Zkoušky obnovy notebooku (kap. 18) tím odpadají; notebookové soubory zůstávají pro případný návrat.
+- **2026-12-19 — Audit časů na 100 článcích dělá Olin** (rozhodl Olin, „3 b“).
 
 ## Zkoušky obnovy notebooku (kap. 18) — výsledky
 

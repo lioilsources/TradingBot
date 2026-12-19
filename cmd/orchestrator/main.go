@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,6 +17,7 @@ import (
 	"github.com/lioilsources/TradingBot/internal/config"
 	"github.com/lioilsources/TradingBot/internal/queue"
 	"github.com/lioilsources/TradingBot/internal/schedule"
+	"github.com/lioilsources/TradingBot/internal/spark"
 	"github.com/lioilsources/TradingBot/internal/store"
 )
 
@@ -50,6 +52,16 @@ func run(log *slog.Logger) error {
 		started:  clk.Now(),
 		kinds:    map[string]string{},
 	}
+	if u := os.Getenv("SPARK_BROKER"); u != "" {
+		o.broker = &spark.Broker{URL: u, Token: os.Getenv("SPARK_BROKER_TOKEN")}
+		o.batch = spark.Batch{
+			Dir:         config.Getenv("TB_SPARK_DIR", "~/Code/TradingBot"),
+			Service:     config.Getenv("TB_SPARK_SERVICE", "tts"),
+			Priority:    config.GetenvInt("TB_SPARK_PRIORITY", 10),
+			EstimateMin: 30,
+			MaxMinutes:  50,
+		}
+	}
 	if ins, err := config.Instruments(env.ConfigDir); err == nil {
 		for _, i := range ins {
 			o.kinds[i.ID] = i.Kind
@@ -74,6 +86,8 @@ type orch struct {
 	notifier *alerts.Notifier
 	started  time.Time
 	kinds    map[string]string // instrument -> config kind
+	broker   *spark.Broker     // nil = no SPARK batches
+	batch    spark.Batch
 }
 
 func (o *orch) tick(ctx context.Context) {
@@ -95,6 +109,9 @@ func (o *orch) tick(ctx context.Context) {
 		if err := o.notifier.Send(ctx, msg); err != nil {
 			o.log.Error("alert send", "err", err)
 		}
+	}
+	if o.broker != nil && now.Minute() == 7 {
+		o.sparkBatch(ctx, now)
 	}
 	if now.Minute() == 0 {
 		if n, err := o.st.Q.PruneHeartbeats(ctx, now.Add(-30*24*time.Hour)); err != nil {
@@ -154,4 +171,32 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// sparkBatch asks spark-broker to run the notebook worker once when notebook
+// jobs are waiting. The broker decides when; one batch at a time.
+func (o *orch) sparkBatch(ctx context.Context, now time.Time) {
+	qs, err := o.st.Q.QueueStats(ctx)
+	if err != nil {
+		o.log.Error("spark batch: queue stats", "err", err)
+		return
+	}
+	waiting := 0
+	for _, s := range qs {
+		if s.Status == "queued" && schedule.NotebookKinds[s.Kind] && !s.Oldest.After(now) {
+			waiting += int(s.N)
+		}
+	}
+	if waiting == 0 {
+		return
+	}
+	j, ok, err := o.broker.EnsureBatch(ctx, o.batch, fmt.Sprintf("tradingbot: worker (%d úloh)", waiting))
+	switch {
+	case err != nil:
+		o.log.Error("spark batch", "err", err)
+	case ok:
+		o.log.Info("spark batch submitted", "id", j.ID, "waiting", waiting)
+	default:
+		o.log.Info("spark batch already active", "id", j.ID, "state", j.State)
+	}
 }

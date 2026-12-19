@@ -209,3 +209,6 @@ func Sources(dir string) (SourcesFile, error) {
 	var f SourcesFile
 	return f, Load(dir, "sources.yaml", &f)
 }
+
+// Getenv reads a string env var with a default.
+func Getenv(k, def string) string { return getenv(k, def) }

@@ -73,3 +73,21 @@ def test_paused_worker_does_not_lease(tmp_path):
         if not t.is_alive():
             break
     assert not t.is_alive() and len(api.jobs) == 1
+
+
+def test_drain_runs_all_jobs_then_exits(tmp_path):
+    def boom(ctx, p): raise RuntimeError("x")
+    h = {"score_sentiment": lambda c, p: {"scored": 0},
+         "holidays_refresh": lambda c, p: {"upserted": 1}, "train_base_price": boom}
+    jobs = [Job(1, "holidays_refresh", {}, 0, ""), Job(2, "train_base_price", {}, 0, ""),
+            Job(3, "score_sentiment", {}, 0, "")]
+    w, api, _ = make(tmp_path, jobs, h)
+    m = w.drain(50)
+    assert not api.jobs and m == {"jobs": {"ok": 2, "failed": 1}}
+    assert [j for j, _ in api.completed] == [1, 3] and api.failed[0][0] == 2
+
+
+def test_drain_stops_on_guard_stop_flag(tmp_path):
+    (tmp_path / "stop").touch()
+    w, api, _ = make(tmp_path, [Job(4, "holidays_refresh", {}, 0, "")], {"score_sentiment": lambda c, p: {}})
+    assert w.drain(50) == {"jobs": {"ok": 0, "failed": 0}} and len(api.jobs) == 1
