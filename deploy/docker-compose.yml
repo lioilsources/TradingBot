@@ -42,7 +42,9 @@ services:
     mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tb -d tradingbot"]
-      interval: 10s
+      interval: 30s
+      start_interval: 2s
+      start_period: 60s
       retries: 10
     logging: *logging
 
@@ -84,6 +86,8 @@ services:
     build: {context: ./py, dockerfile: akshare_sidecar/Dockerfile}
     image: tradingbot-akshare:latest
     restart: unless-stopped
+    # uvicorn runs as PID 1 and does not reap orphaned children (zombies).
+    init: true
     mem_limit: 320m
     logging: *logging
 
